@@ -7,62 +7,69 @@ app = marimo.App(width="medium")
 @app.cell
 def _():
     import marimo as mo
-    import requests
 
-    return mo, requests
+    from server import OllamaServer
 
-
-@app.cell
-def _(requests):
-    OLLAMA_URL = "http://localhost:11434/api/generate"
-    MODEL = "llama3.2"
-
-    def ollama_response(prompt: str, model: str = MODEL) -> str:
-        response = requests.post(
-            OLLAMA_URL,
-            json={"model": model, "prompt": prompt, "stream": False},
-            timeout=120,
-        )
-        response.raise_for_status()
-        return response.json()["response"]
-
-    return MODEL, ollama_response
+    return OllamaServer, mo
 
 
 @app.cell
-def _(MODEL, mo):
+def _(OllamaServer, mo):
+    ollama = OllamaServer()
+
+    with mo.status.spinner(title="Starting Ollama…"):
+        ollama.start()
+
+    return (ollama,)
+
+
+@app.cell
+def _(mo, ollama):
     prompt = mo.ui.text_area(
         label="Prompt",
-        placeholder="Ask llama3.2 anything…",
+        placeholder=f"Ask {ollama.model} anything…",
         full_width=True,
         rows=4,
     )
     run = mo.ui.run_button(label="Generate")
+    stop_btn = mo.ui.run_button(label="Stop Server", kind="danger")
+
     mo.vstack(
         [
-            mo.md(f"## Nigel · Ollama (`{MODEL}`)"),
+            mo.md(f"## Nigel · Ollama (`{ollama.model}`)"),
             prompt,
-            run,
+            mo.hstack([run, stop_btn], justify="start", gap=1),
         ]
     )
-    return prompt, run
+    return prompt, run, stop_btn
 
 
 @app.cell
-def _(mo, ollama_response, prompt, run):
-    if not run.value:
-        mo.stop(True, mo.md("_Enter a prompt and click Generate._"))
+def _(mo, ollama, prompt, run, stop_btn):
+    # Handle stop
+    if stop_btn.value:
+        ollama.stop()
 
-    with mo.status.spinner(title="Talking to Ollama…"):
-        result = ollama_response(prompt.value)
+    # Handle generate (restart if needed)
+    result = None
+    if run.value:
+        if not ollama.is_running():
+            with mo.status.spinner(title="Restarting Ollama…"):
+                ollama.start()
 
-    mo.md(result)
-    return
+        with mo.status.spinner(title="Talking to Ollama…"):
+            result = ollama.generate(prompt.value)
 
+    # Status callout
+    status = (
+        mo.callout("Server is running.", kind="success")
+        if ollama.is_running()
+        else mo.callout("Server is stopped.", kind="warn")
+    )
 
-@app.cell
-def _():
-    return
+    # Output
+    content = mo.md(result) if result else mo.md("_Enter a prompt and click Generate._")
+    mo.vstack([status, content])
 
 
 if __name__ == "__main__":
