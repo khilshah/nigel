@@ -1,0 +1,13 @@
+[project]
+name = "nigel"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=1.2.0",
+    "boto3>=1.43.83",
+    "marimo>=0.24.0",
+    "pydantic-ai-slim>=2.36.0",
+    "requests>=2.34.2",
+]
