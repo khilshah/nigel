@@ -52,13 +52,14 @@ def _(mo, ollama, prompt, run, stop_btn):
 
     # Handle generate (restart if needed)
     result = None
+    tools_used = []
     if run.value:
         if not ollama.is_running():
             with mo.status.spinner(title="Restarting Ollama…"):
                 ollama.start()
 
         with mo.status.spinner(title="Talking to Ollama…"):
-            result = ollama.generate(prompt.value)
+            result, tools_used = ollama.chat(prompt.value)
 
     # Status callout
     status = (
@@ -68,7 +69,14 @@ def _(mo, ollama, prompt, run, stop_btn):
     )
 
     # Output
-    content = mo.md(result) if result else mo.md("_Enter a prompt and click Generate._")
+    if result:
+        parts = []
+        if tools_used:
+            parts.append(f"**Tools used:** {', '.join(tools_used)}")
+        parts.append(result)
+        content = mo.md("\n\n".join(parts))
+    else:
+        content = mo.md("_Enter a prompt and click Generate._")
     mo.vstack([status, content])
 
 
